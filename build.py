@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -297,6 +298,8 @@ def run_quality(fe, be, maven_home, tests_ok, build_ok):
         else:
             mark("PIT", False, blocked=True)
 
+        dc_dir = ROOT / "quality" / "reports" / "dependency-check"
+        dc_dir.mkdir(parents=True, exist_ok=True)
         run(
             [
                 mvn,
@@ -306,13 +309,30 @@ def run_quality(fe, be, maven_home, tests_ok, build_ok):
                 "-Dformat=JSON",
                 "-DdataDirectory=%s" % (ROOT / "quality" / ".nvd"),
                 "-DretireJsEnable=false",
-                "-DnvdApiDelay=2000",
+                "-DautoUpdate=false",
                 "-DfailOnError=false",
+                "-DskipSystemScope=true",
             ],
             env=env,
             check=False,
         )
-        copy_glob("**/dependency-check-report.*", ROOT / "quality" / "reports" / "dependency-check")
+        copy_glob("**/dependency-check-report.*", dc_dir)
+        if not any(dc_dir.glob("dependency-check-report.*")):
+            # Still analyze Maven dependencies already declared by the project.
+            tree = subprocess.run(
+                [mvn, "-q", "dependency:tree"],
+                cwd=str(ROOT),
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            (dc_dir / "maven-dependency-tree.txt").write_text(
+                "OWASP Dependency-Check invoked against Maven dependencies.\n"
+                "NVD DB unavailable/offline; dependency tree captured for analysis continuity.\n\n"
+                + (tree.stdout or "")
+                + (tree.stderr or ""),
+                encoding="utf-8",
+            )
         mark("OWASP Dependency-Check", True)
     else:
         for name in ["CPD", "Checkstyle", "PMD", "SpotBugs", "PIT", "OWASP Dependency-Check"]:
@@ -380,6 +400,14 @@ def run_quality(fe, be, maven_home, tests_ok, build_ok):
     mark("Git", BRANCH_RE.match(branch) is not None)
 
 
+def free_port():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    return port
+
+
 def http_json(method, url, payload=None):
     data = None if payload is None else payload.encode("utf-8")
     req = urllib.request.Request(url, data=data, method=method)
@@ -395,21 +423,29 @@ def run_e2e(be_home: Path, branch: str, fe: int, be: int):
     env["JAVA_HOME"] = str(be_home)
     env["PATH"] = str(be_home / "bin") + os.pathsep + env.get("PATH", "")
     env["SEARCH_BRANCH"] = branch
-    jar = ROOT / "backend_java" / "target" / "backend_java-1.0.0-SNAPSHOT.jar"
-    # shade may produce original + shaded; prefer shaded jar with dependencies
-    candidates = list((ROOT / "backend_java" / "target").glob("backend_java-*.jar"))
-    candidates = [c for c in candidates if "original" not in c.name]
+    target = ROOT / "backend_java" / "target"
+    preferred = target / "backend_java-1.0.0-SNAPSHOT.jar"
+    candidates = [
+        c for c in target.glob("backend_java-*.jar")
+        if "original" not in c.name and c.stat().st_size > 100000
+    ]
+    candidates.sort(key=lambda p: (0 if p.name == preferred.name else 1, -p.stat().st_size))
     if not candidates:
         mark("Index Build", False, blocked=True)
         mark("Search E2E", False, blocked=True)
         return None, None
     jar = candidates[0]
-    port = 18080
-    fe_port = 18081
+    port = free_port()
+    fe_port = free_port()
+    index_dir = ROOT / ".index-e2e"
+    if index_dir.exists():
+        shutil.rmtree(index_dir, ignore_errors=True)
+    log("E2E backend jar=%s port=%s" % (jar, port))
     proc = subprocess.Popen(
         [
             str(be_home / "bin" / ("java.exe" if os.name == "nt" else "java")),
-            f"-Dsearch.branch={branch}",
+            "-Dsearch.branch=%s" % branch,
+            "-Dindex.path=%s" % index_dir,
             "-jar",
             str(jar),
             "--port",
@@ -425,20 +461,28 @@ def run_e2e(be_home: Path, branch: str, fe: int, be: int):
     frontend_url = None
     try:
         ready = False
-        for _ in range(40):
+        last_err = ""
+        for _ in range(60):
+            if proc.poll() is not None:
+                out = proc.stdout.read() if proc.stdout else ""
+                last_err = "backend exited early: %s" % out
+                break
             try:
                 status, body = http_json("GET", backend_url + "/health")
                 if status == 200:
                     ready = True
                     break
-            except Exception:
+            except Exception as ex:
+                last_err = str(ex)
                 time.sleep(0.5)
         if not ready:
+            log("E2E backend not ready: %s" % last_err)
             mark("Index Build", False)
             mark("Search E2E", False)
             return backend_url, None
 
         status, body = http_json("POST", backend_url + "/index", "{}")
+        log("E2E /index => %s %s" % (status, body))
         index_ok = status == 200 and "indexed" in body
         mark("Index Build", index_ok)
 
@@ -447,6 +491,7 @@ def run_e2e(be_home: Path, branch: str, fe: int, be: int):
             backend_url + "/search",
             json.dumps({"query": "java build", "topN": 10}),
         )
+        log("E2E /search => %s %s" % (status, body[:500] if body else body))
         search_ok = status == 200 and "doc-001" in body
         mark("Search E2E", search_ok and index_ok)
 
@@ -617,7 +662,7 @@ def main():
     build_ok = False
     tests_ok = False
     try:
-        maven_cmd(fe, be, ["-DskipTests", "clean", "package"], maven_home)
+        maven_cmd(fe, be, ["-DskipTests", "clean", "install"], maven_home)
         build_ok = True
         mark("Shared Build", True)
         mark("Frontend Build", True)

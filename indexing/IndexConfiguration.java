@@ -37,15 +37,28 @@ public class IndexConfiguration {
         } catch (IOException ignored) {
             // defaults below
         }
-        Path indexPath = Paths.get(properties.getProperty("index.path", "./.index"));
+        String indexPathProperty = System.getProperty(
+                "index.path",
+                properties.getProperty("index.path", "./.index")
+        );
+        Path indexPath = Paths.get(indexPathProperty);
         boolean useStopWords = Boolean.parseBoolean(properties.getProperty("use.stopwords", "true"));
+        int backendPort = Integer.parseInt(System.getProperty(
+                "backend.port",
+                String.valueOf(appConfig.getBackendPort())
+        ));
+        int frontendPort = Integer.parseInt(System.getProperty(
+                "frontend.port",
+                String.valueOf(appConfig.getFrontendPort())
+        ));
+        String backendBaseUrl = System.getProperty("backend.base.url", appConfig.getBackendBaseUrl());
         return new IndexConfiguration(
                 indexPath,
                 appConfig.getTopN(),
                 useStopWords,
-                appConfig.getBackendPort(),
-                appConfig.getFrontendPort(),
-                appConfig.getBackendBaseUrl()
+                backendPort,
+                frontendPort,
+                backendBaseUrl
         );
     }
 
