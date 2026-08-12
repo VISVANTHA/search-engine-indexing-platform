@@ -1,0 +1,14 @@
+target/
+.index/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+quality/.nvd/
+quality/.tools/
+**/dependency-reduced-pom.xml
+*.log
+.DS_Store
+quality/reports/**/*
+!quality/reports/**/.gitkeep

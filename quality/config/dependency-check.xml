@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dependency-check>
+    <!-- Placeholder marker file. OWASP Dependency-Check is invoked via Maven plugin in build.py. -->
+    <format>HTML</format>
+    <format>JSON</format>
+</dependency-check>

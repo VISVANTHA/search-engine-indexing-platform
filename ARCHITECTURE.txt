@@ -1,0 +1,38 @@
+Java Search Engine / Indexing Platform
+======================================
+
+USER
+  -> Search Dashboard (frontend_java HTML UI)
+  -> Frontend Java (SearchClient)
+  -> Backend API (SearchApi)
+  -> Search Service
+       -> Query Parser
+       -> Ranking (Lucene BM25 scores)
+       -> Filters (category TermQuery)
+  -> Index Reader
+  -> Search Index (Lucene FSDirectory)
+  -> Search Results
+  -> Frontend UI
+  -> USER
+
+DOCUMENT FLOW
+  Sample Documents (data/sample-documents.json)
+  -> Document Loader (documents/)
+  -> Text Analyzer (analysis/: Tokenizer -> Normalizer -> StopWordFilter)
+  -> Document Indexer
+  -> Index Manager
+  -> Persistent Search Index (.index/)
+  -> Index Reader / Search Executor
+  -> Ranking / Result Mapper
+  -> Backend API -> Frontend
+
+MODULES
+  shared        models + version/build context + AppConfig
+  frontend_java UI/client only (no search engine logic)
+  backend_java  API + services; compiles analysis/indexing/search/documents
+
+QUALITY
+  quality/ is the single tool + report home.
+  JaCoCo XML feeds diff-cover and Static-DU-JaCoCo-composite.
+  SpotBugs consumes Maven compiled classes.
+  PIT / OWASP reuse the same Maven project.

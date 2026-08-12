@@ -1,0 +1,38 @@
+[
+  {
+    "id": "doc-001",
+    "title": "Java Build Automation",
+    "content": "Java build systems automate compilation testing and packaging for engineering teams",
+    "category": "engineering"
+  },
+  {
+    "id": "doc-002",
+    "title": "Search Index Basics",
+    "content": "An inverted index maps tokens to document identifiers for fast keyword retrieval",
+    "category": "search"
+  },
+  {
+    "id": "doc-003",
+    "title": "Lucene Ranking",
+    "content": "Apache Lucene ranks search results using BM25 scoring over analyzed text fields",
+    "category": "search"
+  },
+  {
+    "id": "doc-004",
+    "title": "Maven Multi Module",
+    "content": "Maven multi-module builds coordinate shared frontend and backend Java modules",
+    "category": "engineering"
+  },
+  {
+    "id": "doc-005",
+    "title": "Text Analysis Pipeline",
+    "content": "Tokenization normalization and stop word filtering prepare text for indexing",
+    "category": "analysis"
+  },
+  {
+    "id": "doc-006",
+    "title": "Quality Tooling",
+    "content": "Checkstyle PMD SpotBugs JaCoCo and PIT improve Java build quality gates",
+    "category": "quality"
+  }
+]

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+    <!-- Shared filter: keep default detectors; exclude noisy test patterns only if needed. -->
+</FindBugsFilter>

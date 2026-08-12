@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pitest>
+    <!-- Marker config. PIT is executed through the pitest-maven plugin against existing tests. -->
+    <mutators>
+        <mutator>DEFAULTS</mutator>
+    </mutators>
+    <timeoutConstant>4000</timeoutConstant>
+</pitest>
