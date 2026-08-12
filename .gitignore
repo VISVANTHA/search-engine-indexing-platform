@@ -1,5 +1,8 @@
 target/
 .index/
+.index-e2e/
+.backend-out.txt
+.backend-err.txt
 .idea/
 *.iml
 .classpath
